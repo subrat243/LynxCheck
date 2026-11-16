@@ -104,3 +104,43 @@ user_audit() {
     info "Accounts with interactive shells:"
     echo "$login_users"
 }
+
+# --------------------------------------------------
+# SSH Audit
+# --------------------------------------------------
+
+ssh_audit() {
+    section "SSH AUDIT"
+
+    if [[ ! -f /etc/ssh/sshd_config ]]; then
+        info "OpenSSH server configuration not found."
+        return
+    fi
+
+    local permit_root
+    permit_root=$(grep -Ei '^[[:space:]]*PermitRootLogin' /etc/ssh/sshd_config | tail -1)
+
+    if echo "$permit_root" | grep -qiE 'yes|without-password'; then
+        warn "SSH root login may be permitted."
+    else
+        pass "SSH root login is not explicitly enabled."
+    fi
+
+    local password_auth
+    password_auth=$(grep -Ei '^[[:space:]]*PasswordAuthentication' /etc/ssh/sshd_config | tail -1)
+
+    if echo "$password_auth" | grep -qi 'yes'; then
+        warn "SSH password authentication is enabled."
+    else
+        pass "SSH password authentication is not explicitly enabled."
+    fi
+
+    local ssh_port
+    ssh_port=$(grep -Ei '^[[:space:]]*Port ' /etc/ssh/sshd_config | tail -1)
+
+    if [[ -n "$ssh_port" ]]; then
+        info "$ssh_port"
+    else
+        info "SSH is using the default port unless changed elsewhere."
+    fi
+}
