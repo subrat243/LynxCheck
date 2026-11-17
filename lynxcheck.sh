@@ -144,3 +144,46 @@ ssh_audit() {
         info "SSH is using the default port unless changed elsewhere."
     fi
 }
+
+# --------------------------------------------------
+# File Permission Audit
+# --------------------------------------------------
+
+permission_audit() {
+    section "FILE PERMISSION AUDIT"
+
+    if [[ -f /etc/passwd ]]; then
+        local passwd_perm
+        passwd_perm=$(stat -c "%a" /etc/passwd)
+
+        if [[ "$passwd_perm" == "644" ]]; then
+            pass "/etc/passwd permissions are 644."
+        else
+            warn "/etc/passwd permissions are $passwd_perm."
+        fi
+    fi
+
+    if [[ -f /etc/shadow ]]; then
+        local shadow_perm
+        shadow_perm=$(stat -c "%a" /etc/shadow)
+
+        if [[ "$shadow_perm" == "640" || "$shadow_perm" == "600" ]]; then
+            pass "/etc/shadow has restrictive permissions ($shadow_perm)."
+        else
+            warn "/etc/shadow permissions are $shadow_perm."
+        fi
+    fi
+
+    info "Searching for world-writable files..."
+
+    local writable
+    writable=$(find /etc /usr/bin /usr/sbin \
+        -xdev -type f -perm -0002 2>/dev/null | head -20)
+
+    if [[ -z "$writable" ]]; then
+        pass "No world-writable files found in common system directories."
+    else
+        warn "World-writable files found:"
+        echo "$writable"
+    fi
+}
