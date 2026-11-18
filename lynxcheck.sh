@@ -187,3 +187,23 @@ permission_audit() {
         echo "$writable"
     fi
 }
+
+# --------------------------------------------------
+# SUID / SGID Audit
+# --------------------------------------------------
+
+suid_audit() {
+    section "SUID / SGID AUDIT"
+
+    info "SUID files:"
+
+    find /usr/bin /usr/sbin /bin /sbin \
+        -xdev -type f -perm -4000 2>/dev/null | sort
+
+    echo
+
+    info "SGID files:"
+
+    find /usr/bin /usr/sbin /bin /sbin \
+        -xdev -type f -perm -2000 2>/dev/null | sort
+}
