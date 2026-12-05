@@ -207,3 +207,31 @@ suid_audit() {
     find /usr/bin /usr/sbin /bin /sbin \
         -xdev -type f -perm -2000 2>/dev/null | sort
 }
+
+# --------------------------------------------------
+# Service Audit
+# --------------------------------------------------
+
+service_audit() {
+    section "SERVICE AUDIT"
+
+    if command -v systemctl >/dev/null 2>&1; then
+
+        local failed_services
+        failed_services=$(systemctl --failed --no-legend 2>/dev/null)
+
+        if [[ -z "$failed_services" ]]; then
+            pass "No failed systemd services."
+        else
+            warn "Failed systemd services:"
+            echo "$failed_services"
+        fi
+
+        echo
+        info "Listening services:"
+        ss -tuln 2>/dev/null
+    else
+        info "systemd not detected."
+    fi
+}
+
