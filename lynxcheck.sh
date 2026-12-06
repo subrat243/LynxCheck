@@ -235,3 +235,45 @@ service_audit() {
     fi
 }
 
+# --------------------------------------------------
+# Firewall Audit
+# --------------------------------------------------
+
+firewall_audit() {
+    section "FIREWALL AUDIT"
+
+    if command -v ufw >/dev/null 2>&1; then
+
+        local ufw_status
+        ufw_status=$(ufw status 2>/dev/null)
+
+        if echo "$ufw_status" | grep -q "Status: active"; then
+            pass "UFW firewall is active."
+        else
+            warn "UFW firewall is not active."
+        fi
+
+    elif command -v firewall-cmd >/dev/null 2>&1; then
+
+        if firewall-cmd --state 2>/dev/null | grep -q "running"; then
+            pass "firewalld is running."
+        else
+            warn "firewalld is not running."
+        fi
+
+    elif command -v nft >/dev/null 2>&1; then
+
+        local rules
+        rules=$(nft list ruleset 2>/dev/null)
+
+        if [[ -n "$rules" ]]; then
+            pass "nftables ruleset detected."
+        else
+            warn "No nftables rules detected."
+        fi
+
+    else
+        warn "No supported firewall management tool detected."
+    fi
+}
+
