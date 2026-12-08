@@ -277,3 +277,24 @@ firewall_audit() {
     fi
 }
 
+# --------------------------------------------------
+# Network Audit
+# --------------------------------------------------
+
+network_audit() {
+    section "NETWORK AUDIT"
+
+    info "Network interfaces:"
+    ip -brief address 2>/dev/null
+
+    echo
+
+    info "Listening TCP/UDP ports:"
+    ss -tuln 2>/dev/null
+
+    echo
+
+    info "Routing table:"
+    ip route 2>/dev/null
+}
+
