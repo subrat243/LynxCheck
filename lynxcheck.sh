@@ -298,3 +298,36 @@ network_audit() {
     ip route 2>/dev/null
 }
 
+# --------------------------------------------------
+# Kernel Security
+# --------------------------------------------------
+
+kernel_audit() {
+    section "KERNEL SECURITY"
+
+    local aslr
+    aslr=$(cat /proc/sys/kernel/randomize_va_space 2>/dev/null)
+
+    case "$aslr" in
+        2)
+            pass "ASLR is fully enabled."
+            ;;
+        1)
+            warn "ASLR is partially enabled."
+            ;;
+        0)
+            fail "ASLR is disabled."
+            ;;
+        *)
+            info "Unable to determine ASLR status."
+            ;;
+    esac
+
+    local ptrace
+    ptrace=$(cat /proc/sys/kernel/yama/ptrace_scope 2>/dev/null)
+
+    if [[ -n "$ptrace" ]]; then
+        info "ptrace_scope: $ptrace"
+    fi
+}
+
