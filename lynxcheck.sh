@@ -331,3 +331,27 @@ kernel_audit() {
     fi
 }
 
+# --------------------------------------------------
+# Password Policy
+# --------------------------------------------------
+
+password_policy() {
+    section "PASSWORD POLICY"
+
+    if [[ -f /etc/login.defs ]]; then
+
+        local max_days
+        max_days=$(grep -E '^[[:space:]]*PASS_MAX_DAYS' /etc/login.defs | awk '{print $2}')
+
+        local min_days
+        min_days=$(grep -E '^[[:space:]]*PASS_MIN_DAYS' /etc/login.defs | awk '{print $2}')
+
+        local warn_days
+        warn_days=$(grep -E '^[[:space:]]*PASS_WARN_AGE' /etc/login.defs | awk '{print $2}')
+
+        info "Maximum password age : ${max_days:-Not configured}"
+        info "Minimum password age : ${min_days:-Not configured}"
+        info "Password warning age : ${warn_days:-Not configured}"
+    fi
+}
+
