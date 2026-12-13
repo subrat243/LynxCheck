@@ -355,3 +355,25 @@ password_policy() {
     fi
 }
 
+# --------------------------------------------------
+# Logging Audit
+# --------------------------------------------------
+
+logging_audit() {
+    section "LOGGING AUDIT"
+
+    if systemctl is-active --quiet systemd-journald 2>/dev/null; then
+        pass "systemd-journald is running."
+    else
+        warn "systemd-journald is not running."
+    fi
+
+    if [[ -f /var/log/auth.log ]]; then
+        pass "Authentication log found: /var/log/auth.log"
+    elif [[ -f /var/log/secure ]]; then
+        pass "Authentication log found: /var/log/secure"
+    else
+        warn "Common authentication log file not found."
+    fi
+}
+
