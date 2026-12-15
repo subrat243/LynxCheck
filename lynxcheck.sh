@@ -377,3 +377,18 @@ logging_audit() {
     fi
 }
 
+# --------------------------------------------------
+# Summary
+# --------------------------------------------------
+
+summary() {
+    section "AUDIT SUMMARY"
+
+    echo -e "${GREEN}PASS : $PASS${NC}"
+    echo -e "${YELLOW}WARN : $WARN${NC}"
+    echo -e "${RED}FAIL : $FAIL${NC}"
+
+    echo
+    echo "Audit completed."
+}
+
