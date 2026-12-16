@@ -392,3 +392,29 @@ summary() {
     echo "Audit completed."
 }
 
+# --------------------------------------------------
+# Main
+# --------------------------------------------------
+
+main() {
+    clear
+
+    print_header
+    check_root
+
+    system_info
+    user_audit
+    ssh_audit
+    permission_audit
+    suid_audit
+    service_audit
+    firewall_audit
+    network_audit
+    kernel_audit
+    password_policy
+    logging_audit
+
+    summary
+}
+
+main
