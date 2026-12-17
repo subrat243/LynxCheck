@@ -1,169 +1,128 @@
-# LynxCheck
+<div align="center">
 
-**LynxCheck** is a lightweight Bash-based Linux security auditing tool designed to inspect system configurations and identify common security issues.
+# 🛡️ LynxCheck
 
-The project aims to simplify basic Linux security assessments by checking user accounts, system configurations, permissions, and other security-related settings.
+**Lightweight, modular Bash-based Linux security auditing tool**
 
-> **Current Version:** `v1.1`
+[![Version](https://img.shields.io/badge/version-v1.1-blue?style=for-the-badge)](https://github.com/subrat243/LynxCheck)
+[![Platform](https://img.shields.io/badge/platform-Linux-orange?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/subrat243/LynxCheck)
+[![Shell](https://img.shields.io/badge/shell-Bash-4EAA25?style=for-the-badge&logo=gnu-bash&logoColor=white)](https://github.com/subrat243/LynxCheck)
+[![Checks](https://img.shields.io/badge/audit%20modules-11-teal?style=for-the-badge)](#audit-modules)
+[![Read--Only](https://img.shields.io/badge/mode-read--only-success?style=for-the-badge)](#development-goals)
 
-## Overview
+</div>
 
-LynxCheck is being developed as a command-line security auditing tool for Linux systems. It performs basic security checks and displays findings using color-coded status indicators.
+---
 
-The goal is to build a simple, modular, and extensible tool that helps users understand their Linux system's security posture.
+## 📖 Overview
 
-## Current Features
+**LynxCheck** (`LinAudit v1.1`) is a lightweight, zero-dependency Bash security auditing script for Linux systems. It inspects core system configurations—users, OpenSSH, file permissions, SUID/SGID binaries, services, firewalls, networking, kernel hardening, password policies, and logging—and summarizes findings with clear, color-coded status indicators without modifying your system.
 
-The following features are currently implemented:
+---
 
-- **System Information**
-  - Hostname
-  - Operating system
-  - Kernel version
-  - System architecture
-  - System uptime
-
-- **User Security Audit**
-  - Identify accounts with UID 0
-  - Detect accounts with empty password fields (when `/etc/shadow` is readable)
-  - List accounts with interactive login shells
-
-- **SSH Configuration Audit**
-  - Evaluate effective OpenSSH configuration via `sshd -T` (resolving `Include` directives and defaults) when run as root
-  - Fall back to scanning `/etc/ssh/sshd_config` and `/etc/ssh/sshd_config.d/*.conf` when `sshd -T` is unavailable
-  - Check `PermitRootLogin`, `PasswordAuthentication`, listening `Port`, and warn on conditional `Match` blocks
-
-- **File Permission Audit**
-  - Verify permissions on `/etc/passwd` and `/etc/shadow`
-  - Scan `/etc`, `/usr/bin`, and `/usr/sbin` for world-writable files
-
-- **SUID / SGID Binary Audit**
-  - Scan standard binary directories for SUID and SGID files
-  - Classify findings into high-risk (GTFOBins), unexpected/non-standard, and standard baseline binaries
-
-- **Service Audit**
-  - Check for failed `systemd` services
-  - List listening sockets via `ss`
-
-- **Firewall Audit**
-  - Verify active enforcement rules and default policies across `ufw`, `firewalld`, `nftables`, and `iptables`
-
-- **Network Audit**
-  - Display network interfaces, listening TCP/UDP ports, and routing table
-  - Flag legacy unencrypted listening ports (`21`, `23`, `512`–`514`)
-
-- **Kernel Security**
-  - Check ASLR (`/proc/sys/kernel/randomize_va_space`)
-  - Check Yama `ptrace_scope` (`/proc/sys/kernel/yama/ptrace_scope`)
-
-- **Password Policy**
-  - Inspect `/etc/login.defs` aging settings (`PASS_MAX_DAYS`, `PASS_MIN_DAYS`, `PASS_WARN_AGE`)
-  - Check effective PAM password quality (`pam_pwquality` / `pam_cracklib`, `minlen`) and account lockout (`pam_faillock`)
-
-- **Logging Audit**
-  - Verify `systemd-journald` status
-  - Check for `/var/log/auth.log` or `/var/log/secure`
-
-- **Audit Summary**
-  - Report `PASS`, `WARN`, `FAIL`, `INFO`, and `TOTAL CHECKS` counters, plus a notice if run without root privileges
-
-## Planned Features
-
-The following modules are planned for future development:
-
-- [ ] Cron job auditing
-- [ ] Security recommendations
-- [ ] Audit report generation
-
-## Requirements
-
-- Linux operating system
-- Bash
-- Standard Linux utilities:
-  - `awk`
-  - `grep`
-  - `hostname`
-  - `uname`
-  - `uptime`
-
-Root privileges are recommended for accessing restricted system information and obtaining more complete audit results.
-
-## Installation
-
-Clone the repository:
+## ⚡ Quick Start
 
 ```bash
-git clone https://github.com/USERNAME/LynxCheck.git
-```
-
-Navigate to the project directory:
-
-```bash
+git clone https://github.com/subrat243/LynxCheck.git
 cd LynxCheck
-```
-
-Make the script executable:
-
-```bash
 chmod +x lynxcheck.sh
-```
-
-## Usage
-
-Run the script with root privileges for complete results:
-
-```bash
 sudo ./lynxcheck.sh
 ```
 
-To enforce root execution (exit with status `1` if not running as root):
+> [!TIP]
+> Run with `sudo` or as `root` so privileged checks (`/etc/shadow`, `sshd -T`, and firewall rulesets) can complete accurately.
 
-```bash
-./lynxcheck.sh --require-root
-```
+---
 
-View usage options:
+## 🔍 Audit Modules
 
-```bash
-./lynxcheck.sh --help
-```
+| Module | What It Checks |
+| :--- | :--- |
+| **System Information** | Hostname, OS (`PRETTY_NAME`), kernel version, architecture, and uptime |
+| **User Audit** | UID `0` accounts, empty password fields in `/etc/shadow`, and accounts with interactive login shells |
+| **SSH Audit** | Evaluates effective config via `sshd -T` (resolving `Include` directives) or static fallback across `/etc/ssh/sshd_config` & `sshd_config.d/*.conf`, plus `Match` block warnings |
+| **File Permission Audit** | Permissions on `/etc/passwd` (`644`) and `/etc/shadow` (`640`/`600`), plus world-writable files in `/etc`, `/usr/bin`, `/usr/sbin` |
+| **SUID / SGID Audit** | Scans standard binary directories and classifies binaries into **high-risk (GTFOBins)**, **unexpected**, and **standard baseline** |
+| **Service Audit** | Detects failed `systemd` units and lists listening sockets via `ss` |
+| **Firewall Audit** | Verifies active enforcement rules and default policies across `ufw`, `firewalld`, `nftables`, and `iptables` |
+| **Network Audit** | Displays interfaces, listening TCP/UDP ports, routing table, and flags legacy unencrypted ports (`21`, `23`, `512`–`514`) |
+| **Kernel Security** | Evaluates ASLR (`/proc/sys/kernel/randomize_va_space`) and Yama `ptrace_scope` (`/proc/sys/kernel/yama/ptrace_scope`) |
+| **Password Policy** | Inspects `/etc/login.defs` aging (`PASS_MAX_DAYS`, `PASS_MIN_DAYS`, `PASS_WARN_AGE`) and effective PAM policy (`pam_pwquality`/`pam_cracklib`, `minlen`, `pam_faillock`) |
+| **Logging Audit** | Checks `systemd-journald` status and presence of `/var/log/auth.log` or `/var/log/secure` |
 
-## Output Indicators
+---
 
-LynxCheck uses color-coded indicators to categorize audit findings.
+## 🚀 Usage
+
+| Command | Description |
+| :--- | :--- |
+| `sudo ./lynxcheck.sh` | Run the full security audit with root privileges |
+| `./lynxcheck.sh` | Run non-privileged checks (prints a warning for skipped root-only checks) |
+| `./lynxcheck.sh --require-root` | Enforce root privileges (exits with status `1` if not root) |
+| `./lynxcheck.sh --help` | Display usage information |
+
+---
+
+## 🎨 Output Indicators
 
 | Indicator | Meaning |
-|---|---|
-| PASS | Check passed |
-| WARN | Potential security concern |
-| FAIL | Security issue detected |
-| INFO | Informational system details |
+| :--- | :--- |
+| `[PASS]` | Configuration meets baseline security check |
+| `[WARN]` | Potential security concern or incomplete check (e.g., non-root run) |
+| `[FAIL]` | High-risk security issue detected |
+| `[INFO]` | Informational system details |
 
-These indicators represent preliminary audit findings and should not be treated as definitive vulnerability assessments.
+### Sample Summary
 
-## Project Structure
+```text
+[AUDIT SUMMARY]
+----------------------------------------------
+PASS : 14
+WARN : 3
+FAIL : 0
+INFO : 19
+TOTAL CHECKS : 17
+
+Audit completed.
+```
+
+---
+
+## 🗺️ Planned Features
+
+- [ ] Cron job and scheduled task auditing
+- [ ] Actionable remediation recommendations
+- [ ] Exportable audit reports (JSON / Markdown / HTML)
+
+---
+
+## 📋 Requirements
+
+- **OS:** Linux
+- **Shell:** Bash (`4.0+`)
+- **Standard utilities:** `awk`, `grep`, `find`, `stat`, `ss`, `ip`, `hostname`, `uname`, `uptime`
+
+---
+
+## 📁 Project Structure
 
 ```text
 LynxCheck/
-├── lynxcheck.sh
-└── README.md
+├── lynxcheck.sh   # Main security audit script
+└── README.md      # Project documentation
 ```
 
-The project structure may expand as additional audit modules are developed.
+---
 
-## Development Goals
+## 🎯 Development Goals
 
-- Keep the tool lightweight and easy to use.
-- Use native Linux utilities wherever possible.
-- Organize checks into independent functions.
-- Provide clear and readable audit results.
-- Avoid modifying system configurations during audits.
-- Gradually expand security checks and reporting capabilities.
+- Keep the tool lightweight, portable, and dependency-free.
+- Organize every audit area into modular, readable functions.
+- Never modify system configurations during an audit.
+- Avoid false passes when privileged files or commands are inaccessible.
 
-## Disclaimer
+---
 
-LynxCheck is an educational cybersecurity project currently under development.
+## ⚠️ Disclaimer
 
-It is intended for authorized security auditing and system assessment. The tool does not currently perform a comprehensive security assessment and may produce incomplete findings.
-
-Always review audit results manually before making security-related changes.
+LynxCheck is an educational cybersecurity project intended for authorized security auditing and system assessment. Its output represents preliminary findings and should be reviewed manually before applying production changes.
