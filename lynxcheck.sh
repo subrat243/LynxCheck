@@ -350,13 +350,23 @@ service_audit() {
 firewall_audit() {
     section "FIREWALL AUDIT"
 
+    if [[ $IS_ROOT -ne 1 ]]; then
+        warn "Firewall rule inspection requires root privileges; results may be incomplete."
+    fi
+
     if command -v ufw >/dev/null 2>&1; then
 
         local ufw_status
-        ufw_status=$(ufw status 2>/dev/null)
+        ufw_status=$(ufw status verbose 2>/dev/null)
 
         if echo "$ufw_status" | grep -q "Status: active"; then
-            pass "UFW firewall is active."
+            if echo "$ufw_status" | grep -qiE "Default: (deny|reject) \(incoming\)"; then
+                pass "UFW firewall is active with a restrictive default incoming policy."
+            elif echo "$ufw_status" | grep -qE "^[0-9]+|ALLOW|DENY|REJECT|LIMIT"; then
+                warn "UFW is active with rules, but default incoming policy is not deny/reject."
+            else
+                warn "UFW is active, but no restrictive default policy or rules were detected."
+            fi
         else
             warn "UFW firewall is not active."
         fi
@@ -364,7 +374,15 @@ firewall_audit() {
     elif command -v firewall-cmd >/dev/null 2>&1; then
 
         if firewall-cmd --state 2>/dev/null | grep -q "running"; then
-            pass "firewalld is running."
+            local active_zones
+            active_zones=$(firewall-cmd --get-active-zones 2>/dev/null)
+            local default_target
+            default_target=$(firewall-cmd --get-default-zone 2>/dev/null | xargs -I{} firewall-cmd --zone={} --get-target 2>/dev/null)
+            if [[ -n "$active_zones" ]] && [[ "$default_target" != "ACCEPT" ]]; then
+                pass "firewalld is running with active zone(s) and non-ACCEPT default target (${default_target:-default})."
+            else
+                warn "firewalld is running, but active zones or restrictive target could not be verified."
+            fi
         else
             warn "firewalld is not running."
         fi
@@ -374,10 +392,25 @@ firewall_audit() {
         local rules
         rules=$(nft list ruleset 2>/dev/null)
 
-        if [[ -n "$rules" ]]; then
-            pass "nftables ruleset detected."
+        if [[ -n "$rules" ]] && echo "$rules" | grep -qiE "hook (input|forward)"; then
+            if echo "$rules" | grep -qiE "policy (drop|reject)|drop|reject"; then
+                pass "nftables is enforcing filtering rules on input/forward hooks."
+            else
+                warn "nftables has input/forward chains, but no drop/reject policy or rules detected."
+            fi
         else
-            warn "No nftables rules detected."
+            warn "No active nftables input/forward ruleset detected."
+        fi
+
+    elif command -v iptables >/dev/null 2>&1; then
+
+        local ipt_rules
+        ipt_rules=$(iptables -S 2>/dev/null)
+
+        if [[ -n "$ipt_rules" ]] && echo "$ipt_rules" | grep -qiE "^-P (INPUT|FORWARD) (DROP|REJECT)|^-A (INPUT|FORWARD) .*-j (DROP|REJECT)"; then
+            pass "iptables has enforcing DROP/REJECT policy or filtering rules."
+        else
+            warn "iptables is installed, but no enforcing DROP/REJECT rules were detected."
         fi
 
     else
