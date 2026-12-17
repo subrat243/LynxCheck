@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🛡️ LynxCheck
+# LynxCheck
 
 **Lightweight, modular Bash-based Linux security auditing tool**
 
@@ -14,13 +14,13 @@
 
 ---
 
-## 📖 Overview
+## Overview
 
 **LynxCheck** (`LinAudit v1.1`) is a lightweight, zero-dependency Bash security auditing script for Linux systems. It inspects core system configurations—users, OpenSSH, file permissions, SUID/SGID binaries, services, firewalls, networking, kernel hardening, password policies, and logging—and summarizes findings with clear, color-coded status indicators without modifying your system.
 
 ---
 
-## ⚡ Quick Start
+## Quick Start
 
 ```bash
 git clone https://github.com/subrat243/LynxCheck.git
@@ -34,7 +34,7 @@ sudo ./lynxcheck.sh
 
 ---
 
-## 🔍 Audit Modules
+## Audit Modules
 
 | Module | What It Checks |
 | :--- | :--- |
@@ -52,7 +52,7 @@ sudo ./lynxcheck.sh
 
 ---
 
-## 🚀 Usage
+## Usage
 
 | Command | Description |
 | :--- | :--- |
@@ -63,7 +63,7 @@ sudo ./lynxcheck.sh
 
 ---
 
-## 🎨 Output Indicators
+## Output Indicators
 
 | Indicator | Meaning |
 | :--- | :--- |
@@ -88,7 +88,7 @@ Audit completed.
 
 ---
 
-## 🗺️ Planned Features
+## Planned Features
 
 - [ ] Cron job and scheduled task auditing
 - [ ] Actionable remediation recommendations
@@ -96,7 +96,7 @@ Audit completed.
 
 ---
 
-## 📋 Requirements
+## Requirements
 
 - **OS:** Linux
 - **Shell:** Bash (`4.0+`)
@@ -104,7 +104,7 @@ Audit completed.
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
 ```text
 LynxCheck/
@@ -114,7 +114,7 @@ LynxCheck/
 
 ---
 
-## 🎯 Development Goals
+## Development Goals
 
 - Keep the tool lightweight, portable, and dependency-free.
 - Organize every audit area into modular, readable functions.
@@ -123,6 +123,6 @@ LynxCheck/
 
 ---
 
-## ⚠️ Disclaimer
+## Disclaimer
 
 LynxCheck is an educational cybersecurity project intended for authorized security auditing and system assessment. Its output represents preliminary findings and should be reviewed manually before applying production changes.
