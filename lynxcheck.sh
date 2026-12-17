@@ -480,19 +480,61 @@ password_policy() {
     section "PASSWORD POLICY"
 
     if [[ -f /etc/login.defs ]]; then
-
-        local max_days
+        local max_days min_days warn_days
         max_days=$(grep -E '^[[:space:]]*PASS_MAX_DAYS' /etc/login.defs | awk '{print $2}')
-
-        local min_days
         min_days=$(grep -E '^[[:space:]]*PASS_MIN_DAYS' /etc/login.defs | awk '{print $2}')
-
-        local warn_days
         warn_days=$(grep -E '^[[:space:]]*PASS_WARN_AGE' /etc/login.defs | awk '{print $2}')
 
-        info "Maximum password age : ${max_days:-Not configured}"
-        info "Minimum password age : ${min_days:-Not configured}"
-        info "Password warning age : ${warn_days:-Not configured}"
+        info "login.defs PASS_MAX_DAYS : ${max_days:-Not configured}"
+        info "login.defs PASS_MIN_DAYS : ${min_days:-Not configured}"
+        info "login.defs PASS_WARN_AGE : ${warn_days:-Not configured}"
+
+        if [[ -n "$max_days" && "$max_days" =~ ^[0-9]+$ && "$max_days" -le 365 ]]; then
+            pass "Maximum password age in /etc/login.defs is $max_days days."
+        else
+            warn "Maximum password age in /etc/login.defs is unset or > 365 days (${max_days:-unset})."
+        fi
+    else
+        warn "/etc/login.defs not found."
+    fi
+
+    # Effective PAM password complexity & quality checks
+    local pam_files=()
+    for pf in /etc/pam.d/common-password /etc/pam.d/system-auth /etc/pam.d/password-auth; do
+        [[ -f "$pf" ]] && pam_files+=("$pf")
+    done
+
+    if [[ ${#pam_files[@]} -gt 0 ]]; then
+        info "Checking effective PAM policy in: ${pam_files[*]}"
+        local quality_line
+        quality_line=$(grep -hE '^[[:space:]]*password[[:space:]]+.*(pam_pwquality\.so|pam_cracklib\.so)' "${pam_files[@]}" 2>/dev/null | head -1)
+
+        if [[ -n "$quality_line" ]]; then
+            local minlen=""
+            if echo "$quality_line" | grep -qE 'minlen=[0-9]+'; then
+                minlen=$(echo "$quality_line" | grep -oE 'minlen=[0-9]+' | cut -d= -f2)
+            elif [[ -f /etc/security/pwquality.conf ]]; then
+                minlen=$(grep -E '^[[:space:]]*minlen[[:space:]]*=' /etc/security/pwquality.conf | tail -1 | awk -F= '{gsub(/[[:space:]]/, "", $2); print $2}')
+            fi
+
+            if [[ -n "$minlen" && "$minlen" =~ ^[0-9]+$ && "$minlen" -ge 12 ]]; then
+                pass "PAM password quality module enabled with minlen=$minlen."
+            elif [[ -n "$minlen" && "$minlen" =~ ^[0-9]+$ && "$minlen" -ge 8 ]]; then
+                warn "PAM password quality module enabled with minlen=$minlen (consider >= 12)."
+            else
+                warn "PAM password quality module enabled, but minlen is weak or unset (${minlen:-unset})."
+            fi
+        else
+            warn "No PAM password quality module (pam_pwquality/pam_cracklib) found in PAM config."
+        fi
+
+        if grep -hqE '^[[:space:]]*(auth|account)[[:space:]]+.*pam_faillock\.so' "${pam_files[@]}" /etc/pam.d/common-auth 2>/dev/null; then
+            pass "PAM account lockout (pam_faillock) is configured."
+        else
+            warn "PAM account lockout (pam_faillock) not detected."
+        fi
+    else
+        warn "No standard PAM password configuration files found."
     fi
 }
 
