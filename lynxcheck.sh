@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# LynxCheck - Linux Security Audit Tool
+# LinAudit - Linux Security Audit Tool
 # A simple Bash-based security auditing script.
 
 VERSION="1.0"
@@ -19,7 +19,7 @@ FAIL=0
 print_header() {
     echo
     echo "=============================================="
-    echo "              LynxCheck v$VERSION"
+    echo "              LinAudit v$VERSION"
     echo "        Linux Security Audit Tool"
     echo "=============================================="
     echo
