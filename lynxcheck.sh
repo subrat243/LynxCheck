@@ -133,31 +133,90 @@ ssh_audit() {
         return
     fi
 
-    local permit_root
-    permit_root=$(grep -Ei '^[[:space:]]*PermitRootLogin' /etc/ssh/sshd_config | tail -1)
-
-    if echo "$permit_root" | grep -qiE 'yes|without-password'; then
-        warn "SSH root login may be permitted."
-    else
-        pass "SSH root login is not explicitly enabled."
+    local ssh_files=("/etc/ssh/sshd_config")
+    if [[ -d /etc/ssh/sshd_config.d ]]; then
+        while IFS= read -r -d '' conf; do
+            ssh_files+=("$conf")
+        done < <(find /etc/ssh/sshd_config.d -maxdepth 1 -type f -name '*.conf' -print0 2>/dev/null | sort -z)
     fi
 
-    local password_auth
-    password_auth=$(grep -Ei '^[[:space:]]*PasswordAuthentication' /etc/ssh/sshd_config | tail -1)
-
-    if echo "$password_auth" | grep -qi 'yes'; then
-        warn "SSH password authentication is enabled."
-    else
-        pass "SSH password authentication is not explicitly enabled."
+    local has_match=0
+    if grep -qiE '^[[:space:]]*Match[[:space:]]+' "${ssh_files[@]}" 2>/dev/null; then
+        has_match=1
     fi
 
-    local ssh_port
-    ssh_port=$(grep -Ei '^[[:space:]]*Port ' /etc/ssh/sshd_config | tail -1)
+    local permit_root=""
+    local password_auth=""
+    local ssh_port=""
+    local used_sshd_t=0
 
-    if [[ -n "$ssh_port" ]]; then
-        info "$ssh_port"
+    if [[ $IS_ROOT -eq 1 ]] && command -v sshd >/dev/null 2>&1; then
+        local sshd_effective
+        if sshd_effective=$(sshd -T 2>/dev/null); then
+            used_sshd_t=1
+            permit_root=$(echo "$sshd_effective" | awk '/^permitrootlogin / {print $2; exit}')
+            password_auth=$(echo "$sshd_effective" | awk '/^passwordauthentication / {print $2; exit}')
+            ssh_port=$(echo "$sshd_effective" | awk '/^port / {print $2; exit}')
+        fi
+    fi
+
+    if [[ $used_sshd_t -eq 1 ]]; then
+        info "Evaluated effective OpenSSH configuration via 'sshd -T'."
+        case "$permit_root" in
+            yes|without-password|prohibit-password)
+                if [[ "$permit_root" == "yes" ]]; then
+                    fail "SSH root login is permitted (PermitRootLogin yes)."
+                else
+                    warn "SSH root login is permitted with key/forced-command (PermitRootLogin $permit_root)."
+                fi
+                ;;
+            no)
+                pass "SSH root login is disabled (PermitRootLogin no)."
+                ;;
+            *)
+                warn "SSH PermitRootLogin has unexpected value: ${permit_root:-unset}."
+                ;;
+        esac
+
+        if [[ "$password_auth" == "yes" ]]; then
+            warn "SSH password authentication is enabled."
+        elif [[ "$password_auth" == "no" ]]; then
+            pass "SSH password authentication is disabled."
+        else
+            warn "SSH PasswordAuthentication has unexpected value: ${password_auth:-unset}."
+        fi
+
+        info "Effective SSH port: ${ssh_port:-22}"
     else
-        info "SSH is using the default port unless changed elsewhere."
+        warn "Could not run 'sshd -T' (requires root and sshd); falling back to static config scan."
+        if grep -qiE '^[[:space:]]*Include[[:space:]]+' "${ssh_files[@]}" 2>/dev/null; then
+            info "Include directives detected; scanned /etc/ssh/sshd_config and /etc/ssh/sshd_config.d/*.conf."
+        fi
+
+        permit_root=$(grep -hEi '^[[:space:]]*PermitRootLogin[[:space:]]+' "${ssh_files[@]}" 2>/dev/null | tail -1 | awk '{print $2}')
+        if [[ -z "$permit_root" ]]; then
+            warn "PermitRootLogin not explicitly set in scanned files (OpenSSH default may allow prohibit-password)."
+        elif echo "$permit_root" | grep -qiE '^(yes|without-password|prohibit-password)$'; then
+            warn "SSH root login may be permitted (PermitRootLogin $permit_root)."
+        else
+            pass "SSH root login is disabled (PermitRootLogin $permit_root)."
+        fi
+
+        password_auth=$(grep -hEi '^[[:space:]]*PasswordAuthentication[[:space:]]+' "${ssh_files[@]}" 2>/dev/null | tail -1 | awk '{print $2}')
+        if [[ -z "$password_auth" ]]; then
+            warn "PasswordAuthentication not explicitly set in scanned files (OpenSSH default is yes)."
+        elif echo "$password_auth" | grep -qi '^yes$'; then
+            warn "SSH password authentication is enabled."
+        else
+            pass "SSH password authentication is disabled."
+        fi
+
+        ssh_port=$(grep -hEi '^[[:space:]]*Port[[:space:]]+' "${ssh_files[@]}" 2>/dev/null | tail -1 | awk '{print $2}')
+        info "Configured SSH port: ${ssh_port:-22 (default)}"
+    fi
+
+    if [[ $has_match -eq 1 ]]; then
+        warn "Match blocks detected in OpenSSH config; conditional per-user/host overrides may alter effective settings."
     fi
 }
 
