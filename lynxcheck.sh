@@ -270,17 +270,50 @@ permission_audit() {
 suid_audit() {
     section "SUID / SGID AUDIT"
 
-    info "SUID files:"
+    local suid_files sgid_files
+    suid_files=$(find /usr/bin /usr/sbin /bin /sbin -xdev -type f -perm -4000 2>/dev/null | sort)
+    sgid_files=$(find /usr/bin /usr/sbin /bin /sbin -xdev -type f -perm -2000 2>/dev/null | sort)
 
-    find /usr/bin /usr/sbin /bin /sbin \
-        -xdev -type f -perm -4000 2>/dev/null | sort
+    local risky_bins="^(bash|sh|dash|zsh|ksh|csh|tcsh|python|python2|python3|perl|ruby|php|node|awk|gawk|mawk|nawk|vim|vi|nano|emacs|ed|find|locate|less|more|cat|head|tail|cp|mv|dd|tar|zip|unzip|gzip|bzip2|xz|env|strace|ltrace|gdb|nmap|tcpdump|curl|wget|nc|ncat|netcat|socat|docker|podman|kubectl|chmod|chown|tee|xargs|ionice|nice|nohup|setarch|taskset|time|watch|expect|openssl)$"
+    local standard_bins="^(su|sudo|passwd|chsh|chfn|newgrp|gpasswd|mount|umount|ping|ping6|fusermount|fusermount3|pkexec|unix_chkpwd|chage|expiry|wall|write|bsd-write|crontab|ssh-agent|ssh-keysign|dotlockfile|lockfile|pam_extrausers_chkpwd|at|ksu|pppd|mount\.nfs|umount\.nfs|utempter|pt_chown|pam_timestamp_check)$"
 
-    echo
+    local risky_found=()
+    local unexpected_found=()
+    local standard_found=()
 
-    info "SGID files:"
+    local f base
+    while IFS= read -r f; do
+        [[ -z "$f" ]] && continue
+        base=$(basename "$f")
+        if [[ "$base" =~ $risky_bins ]]; then
+            risky_found+=("$f")
+        elif [[ "$base" =~ $standard_bins ]]; then
+            standard_found+=("$f")
+        else
+            unexpected_found+=("$f")
+        fi
+    done < <(printf "%s\n%s\n" "$suid_files" "$sgid_files" | sort -u)
 
-    find /usr/bin /usr/sbin /bin /sbin \
-        -xdev -type f -perm -2000 2>/dev/null | sort
+    info "Total SUID/SGID binaries scanned: $((${#risky_found[@]} + ${#unexpected_found[@]} + ${#standard_found[@]}))"
+
+    if [[ ${#risky_found[@]} -gt 0 ]]; then
+        fail "High-risk SUID/SGID binaries detected (potential privilege escalation):"
+        printf "  %s\n" "${risky_found[@]}"
+    fi
+
+    if [[ ${#unexpected_found[@]} -gt 0 ]]; then
+        warn "Unexpected/non-standard SUID/SGID binaries detected (review manually):"
+        printf "  %s\n" "${unexpected_found[@]}"
+    fi
+
+    if [[ ${#risky_found[@]} -eq 0 && ${#unexpected_found[@]} -eq 0 ]]; then
+        pass "Only standard/expected SUID/SGID binaries found."
+    fi
+
+    if [[ ${#standard_found[@]} -gt 0 ]]; then
+        info "Standard SUID/SGID binaries (${#standard_found[@]}):"
+        printf "  %s\n" "${standard_found[@]}"
+    fi
 }
 
 # --------------------------------------------------
