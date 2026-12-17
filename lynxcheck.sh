@@ -3,7 +3,7 @@
 # LinAudit - Linux Security Audit Tool
 # A simple Bash-based security auditing script.
 
-VERSION="1.0"
+VERSION="1.1"
 
 # Colors
 RED='\033[0;31m'
@@ -431,7 +431,15 @@ network_audit() {
     echo
 
     info "Listening TCP/UDP ports:"
-    ss -tuln 2>/dev/null
+    local listening_ports
+    listening_ports=$(ss -tuln 2>/dev/null)
+    echo "$listening_ports"
+
+    if echo "$listening_ports" | grep -qE ':(21|23|512|513|514)[[:space:]]'; then
+        warn "Potentially insecure legacy unencrypted service port(s) listening (21/23/512-514)."
+    else
+        pass "No legacy unencrypted ports (21, 23, 512-514) detected listening."
+    fi
 
     echo
 
@@ -468,7 +476,13 @@ kernel_audit() {
     ptrace=$(cat /proc/sys/kernel/yama/ptrace_scope 2>/dev/null)
 
     if [[ -n "$ptrace" ]]; then
-        info "ptrace_scope: $ptrace"
+        if [[ "$ptrace" -ge 1 ]] 2>/dev/null; then
+            pass "Yama ptrace_scope is restricted ($ptrace)."
+        else
+            warn "Yama ptrace_scope is unrestricted ($ptrace)."
+        fi
+    else
+        info "Yama ptrace_scope not available."
     fi
 }
 
@@ -567,9 +581,16 @@ logging_audit() {
 summary() {
     section "AUDIT SUMMARY"
 
+    local total_checks=$((PASS + WARN + FAIL))
     echo -e "${GREEN}PASS : $PASS${NC}"
     echo -e "${YELLOW}WARN : $WARN${NC}"
     echo -e "${RED}FAIL : $FAIL${NC}"
+    echo "INFO : $INFO"
+    echo "TOTAL CHECKS : $total_checks"
+
+    if [[ $IS_ROOT -ne 1 ]]; then
+        echo -e "${YELLOW}[!] Audit ran without root privileges; some checks were skipped or incomplete.${NC}"
+    fi
 
     echo
     echo "Audit completed."
