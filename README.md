@@ -4,7 +4,7 @@
 
 The project aims to simplify basic Linux security assessments by checking user accounts, system configurations, permissions, and other security-related settings.
 
-> **Project Status:** Work in Progress (WIP)
+> **Current Version:** `v1.1`
 
 ## Overview
 
@@ -25,22 +25,52 @@ The following features are currently implemented:
 
 - **User Security Audit**
   - Identify accounts with UID 0
-  - Detect accounts with empty password fields
+  - Detect accounts with empty password fields (when `/etc/shadow` is readable)
   - List accounts with interactive login shells
+
+- **SSH Configuration Audit**
+  - Evaluate effective OpenSSH configuration via `sshd -T` (resolving `Include` directives and defaults) when run as root
+  - Fall back to scanning `/etc/ssh/sshd_config` and `/etc/ssh/sshd_config.d/*.conf` when `sshd -T` is unavailable
+  - Check `PermitRootLogin`, `PasswordAuthentication`, listening `Port`, and warn on conditional `Match` blocks
+
+- **File Permission Audit**
+  - Verify permissions on `/etc/passwd` and `/etc/shadow`
+  - Scan `/etc`, `/usr/bin`, and `/usr/sbin` for world-writable files
+
+- **SUID / SGID Binary Audit**
+  - Scan standard binary directories for SUID and SGID files
+  - Classify findings into high-risk (GTFOBins), unexpected/non-standard, and standard baseline binaries
+
+- **Service Audit**
+  - Check for failed `systemd` services
+  - List listening sockets via `ss`
+
+- **Firewall Audit**
+  - Verify active enforcement rules and default policies across `ufw`, `firewalld`, `nftables`, and `iptables`
+
+- **Network Audit**
+  - Display network interfaces, listening TCP/UDP ports, and routing table
+  - Flag legacy unencrypted listening ports (`21`, `23`, `512`–`514`)
+
+- **Kernel Security**
+  - Check ASLR (`/proc/sys/kernel/randomize_va_space`)
+  - Check Yama `ptrace_scope` (`/proc/sys/kernel/yama/ptrace_scope`)
+
+- **Password Policy**
+  - Inspect `/etc/login.defs` aging settings (`PASS_MAX_DAYS`, `PASS_MIN_DAYS`, `PASS_WARN_AGE`)
+  - Check effective PAM password quality (`pam_pwquality` / `pam_cracklib`, `minlen`) and account lockout (`pam_faillock`)
+
+- **Logging Audit**
+  - Verify `systemd-journald` status
+  - Check for `/var/log/auth.log` or `/var/log/secure`
+
+- **Audit Summary**
+  - Report `PASS`, `WARN`, `FAIL`, `INFO`, and `TOTAL CHECKS` counters, plus a notice if run without root privileges
 
 ## Planned Features
 
 The following modules are planned for future development:
 
-- [ ] SSH configuration auditing
-- [ ] File and directory permission checks
-- [ ] SUID/SGID binary auditing
-- [ ] Running services inspection
-- [ ] Firewall configuration checks
-- [ ] Network configuration auditing
-- [ ] Kernel security parameters
-- [ ] Password policy assessment
-- [ ] System logging and monitoring checks
 - [ ] Cron job auditing
 - [ ] Security recommendations
 - [ ] Audit report generation
@@ -80,13 +110,23 @@ chmod +x lynxcheck.sh
 
 ## Usage
 
-Run the script:
+Run the script with root privileges for complete results:
 
 ```bash
 sudo ./lynxcheck.sh
 ```
 
-Root privileges are recommended for more complete results.
+To enforce root execution (exit with status `1` if not running as root):
+
+```bash
+./lynxcheck.sh --require-root
+```
+
+View usage options:
+
+```bash
+./lynxcheck.sh --help
+```
 
 ## Output Indicators
 
