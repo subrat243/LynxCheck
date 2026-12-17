@@ -15,6 +15,13 @@ NC='\033[0m'
 PASS=0
 WARN=0
 FAIL=0
+INFO=0
+IS_ROOT=0
+REQUIRE_ROOT=0
+
+if [[ $EUID -eq 0 ]]; then
+    IS_ROOT=1
+fi
 
 print_header() {
     echo
@@ -48,11 +55,16 @@ fail() {
 
 info() {
     echo -e "[INFO] $1"
+    ((INFO++))
 }
 
 check_root() {
-    if [[ $EUID -ne 0 ]]; then
-        echo -e "${YELLOW}[!] Run this script as root for complete results.${NC}"
+    if [[ $IS_ROOT -ne 1 ]]; then
+        warn "Not running as root (EUID=$EUID). Privileged checks (/etc/shadow, sshd -T, firewall rules) may be incomplete."
+        if [[ $REQUIRE_ROOT -eq 1 ]]; then
+            fail "Exiting because --require-root was specified."
+            exit 1
+        fi
         echo
     fi
 }
@@ -88,14 +100,18 @@ user_audit() {
         echo "$uid0_users"
     fi
 
-    local empty_passwords
-    empty_passwords=$(awk -F: '$2 == "" {print $1}' /etc/shadow 2>/dev/null)
+    if [[ -r /etc/shadow ]]; then
+        local empty_passwords
+        empty_passwords=$(awk -F: '$2 == "" {print $1}' /etc/shadow 2>/dev/null)
 
-    if [[ -z "$empty_passwords" ]]; then
-        pass "No accounts with empty passwords detected."
+        if [[ -z "$empty_passwords" ]]; then
+            pass "No accounts with empty passwords detected."
+        else
+            fail "Accounts with empty passwords:"
+            echo "$empty_passwords"
+        fi
     else
-        fail "Accounts with empty passwords:"
-        echo "$empty_passwords"
+        warn "Cannot read /etc/shadow (root privileges required); empty password check skipped."
     fi
 
     local login_users
@@ -397,6 +413,18 @@ summary() {
 # --------------------------------------------------
 
 main() {
+    for arg in "$@"; do
+        case "$arg" in
+            --require-root)
+                REQUIRE_ROOT=1
+                ;;
+            -h|--help)
+                echo "Usage: $0 [--require-root]"
+                exit 0
+                ;;
+        esac
+    done
+
     clear
 
     print_header
@@ -417,4 +445,4 @@ main() {
     summary
 }
 
-main
+main "$@"
